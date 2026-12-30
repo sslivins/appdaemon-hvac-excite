@@ -16,4 +16,5 @@ and electric-backup guards, and it restores every baseline on stop or reload.
 - Logging: `log: arctic_logger_log`, reusing the rotating log target that
   `appdaemon-arctic-logger` installs into `appdaemon.yaml`. That app must stay
   installed (even if disabled) or this app loses its log target.
+
 Installed on appdaemon.bdl under `~/docker/appdaemon/conf/apps/hvac_excite/`
