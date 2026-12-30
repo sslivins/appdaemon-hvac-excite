@@ -1,0 +1,76 @@
+hvac_excite:
+  module: hvac_excite
+  class: HvacExcite
+  log: arctic_logger_log            # reuse an existing rotating log (no restart)
+
+  # Start SAFE: logs the moves it *would* make without touching thermostats.
+  # Flip to false after a day of dry-run review.
+  dry_run: true
+
+  # Only excite while the house is unoccupied.
+  away_entity: input_boolean.home_away_mode_enabled
+  away_state: "on"
+  backup_entity: binary_sensor.aeco_1988_backup_running
+
+  # Excitation signal.
+  amplitude_c: 3.0                  # +/- nudge off the current baseline setpoint
+  tick_interval_s: 300              # scheduler cadence (5 min)
+  min_hold_h: 2.0                   # hold a nudge this long (slab is slow)
+  max_hold_h: 4.0
+  min_settle_h: 2.0                 # let the zone relax before the next move
+  max_settle_h: 4.0
+  max_concurrent: 1                 # fallback cap when alternate_concurrency
+                                  # is off (see below).
+
+  # Concurrency A/B experiment. Shared HPs + buffer tank mean paired zones are
+  # only "free" if there is no hydraulic restriction in the shared buffer->zone-
+  # pump piping. Alternate SOLO nights (1 zone) with PAIRED nights (2 zones) so
+  # each zone accrues matched solo/paired samples: comparing a zone's floor-
+  # cooling slope solo vs paired (at matched buffer-supply temp) reveals any
+  # restriction; HP duty solo vs paired confirms the thermal-headroom side.
+  # Night parity (evening date's ordinal: even=solo, odd=paired) picks the mode.
+  alternate_concurrency: true
+  paired_concurrent: 2
+  moves_per_zone_per_day: 3
+
+  # Excitation window. Sun-relative by default: only nudge while the sun is
+  # below the horizon (elevation <= threshold), so daytime solar never
+  # contaminates the setpoint->temp fit and it auto-tracks the season. Holds are
+  # capped to finish before sunrise, and anything lingering is force-restored at
+  # window close. Set use_sun_window: false to use the fixed excite_*_hour bounds
+  # (kept as a fallback if sun.sun is ever unavailable).
+  use_sun_window: true
+  sun_elevation_threshold: 0.0      # <=0 = sun at/below horizon; lower = more buffer
+  excite_start_hour: 21             # fallback only
+  excite_end_hour: 8                # fallback only
+  timezone: America/Vancouver
+
+  # Hard comfort bounds (targets are clamped into these; step 0.5C).
+  cool_setpoint_min: 17.0
+  cool_setpoint_max: 25.0
+  heat_setpoint_min: 10.0           # winter (unused now; here for later)
+  heat_setpoint_max: 22.0
+
+  # Cooling condensation guard: block a colder push if any zone air temp is
+  # within this margin of the house max dew point.
+  dewpoint_margin_c: 2.0
+  dew_point_sensors:
+    - sensor.kitchen_bdl_dew_point
+    - sensor.dining_room_bdl_dew_point
+    - sensor.living_room_bdl_dew_point
+    - sensor.foyer_bdl_dew_point
+    - sensor.master_bedroom_bdl_dew_point
+    - sensor.ski_room_bdl_dew_point
+
+  # Never perturb two BIG zones simultaneously.
+  big_zones:
+    - climate.main_floor
+    - climate.basement_bunk_rooms
+
+  # Zones to excite.
+  zones:
+    - climate.main_floor
+    - climate.basement_bunk_rooms
+    - climate.ski_room
+    - climate.master_bedroom
+    - climate.basement_master
